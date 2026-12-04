@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zoom TrustScore Simulator</title>
+<style>
+:root{
+  --navy:#0f1f3d;--ink:#1c2a44;--muted:#5d6b82;--blue:#2d6cdf;--blue-soft:#e8f0fd;
+  --bg:#f5f7fb;--card:#fff;--line:#e3e8f0;
+  --green:#1f9d55;--green-soft:#e3f5eb;--yellow:#d99a00;--yellow-soft:#fdf3d8;--red:#d93838;--red-soft:#fde6e6;
+  --r:16px;--shadow:0 1px 2px rgba(15,31,61,.06),0 4px 16px rgba(15,31,61,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-tap-highlight-color:transparent;line-height:1.4}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+
+/* Header + nav */
+header.top{background:var(--navy);color:#fff;padding:14px 18px;padding-top:calc(14px + env(safe-area-inset-top));display:flex;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px}
+.brand .logo{width:30px;height:30px;border-radius:9px;background:var(--blue);display:grid;place-items:center;font-size:13px;font-weight:800}
+.brand small{display:block;font-weight:500;opacity:.7;font-size:12px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 4px 8px;font-size:11.5px;font-weight:600;color:var(--muted);text-decoration:none}
+nav.tabs a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs a[aria-current="page"]{color:var(--blue)}
+main{max-width:1060px;margin:0 auto;padding:18px 16px 96px}
+@media (min-width:820px){
+  header.top{padding:14px 28px}
+  nav.tabs{position:static;display:flex;gap:4px;background:transparent;border:0;margin-left:auto;padding:0}
+  nav.tabs a{flex-direction:row;gap:8px;font-size:14px;color:rgba(255,255,255,.75);padding:8px 14px;border-radius:10px}
+  nav.tabs a svg{width:18px;height:18px}
+  nav.tabs a[aria-current="page"]{color:#fff;background:rgba(255,255,255,.12)}
+  main{padding:28px 28px 40px}
+}
+.view{display:none;animation:fade .25s ease}
+.view.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+h1.title{font-size:24px;margin:0 0 4px;color:var(--navy)}
+p.sub{margin:0 0 16px;color:var(--muted)}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:16px}
+footer.note{margin-top:26px;font-size:12px;color:var(--muted);text-align:center}
+
+/* Presets */
+.presets{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;margin:0 -2px;scrollbar-width:none}
+.presets::-webkit-scrollbar{display:none}
+.preset{flex:0 0 auto;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:10px 14px;font-weight:600;font-size:14px;white-space:nowrap;transition:all .15s}
+.preset:active{transform:scale(.97)}
+.preset.on{border-color:var(--blue);background:var(--blue-soft);color:var(--blue)}
+
+/* Score layout */
+.score-grid{display:grid;gap:14px}
+@media (min-width:820px){.score-grid{grid-template-columns:1fr 1fr;align-items:start}.result{position:sticky;top:16px}}
+.result{border-top:6px solid var(--green);transition:border-color .2s}
+.result-head{display:flex;align-items:center;gap:16px}
+.dialwrap{position:relative;width:118px;height:118px;flex:0 0 auto}
+.dial{width:100%;height:100%;transform:rotate(-90deg)}
+.dial circle{fill:none;stroke-width:11}
+.dial .track{stroke:var(--line)}
+.dial .prog{stroke:var(--green);stroke-linecap:round;transition:stroke-dashoffset .45s ease,stroke .2s}
+.dialnum{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.dialnum span{font-size:36px;font-weight:800;color:var(--navy);line-height:1}
+.dialnum small{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+.door{display:inline-block;font-weight:800;font-size:22px;letter-spacing:1px;padding:6px 14px;border-radius:10px;background:var(--green-soft);color:var(--green);transition:all .2s}
+.doordesc{font-size:17px;font-weight:600;margin-top:6px}
+.levelnote{font-size:12px;color:var(--muted);margin-top:4px}
+.result[data-door="yellow"]{border-top-color:var(--yellow)}
+.result[data-door="yellow"] .prog{stroke:var(--yellow)}
+.result[data-door="yellow"] .door{background:var(--yellow-soft);color:#a87600}
+.result[data-door="red"]{border-top-color:var(--red)}
+.result[data-door="red"] .prog{stroke:var(--red)}
+.result[data-door="red"] .door{background:var(--red-soft);color:var(--red)}
+.bars{margin-top:16px;display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:86px 1fr 34px;align-items:center;gap:8px;font-size:13px}
+.bar b{font-weight:700;color:var(--navy)}
+.bar em{font-style:normal;color:var(--muted);font-size:11px;margin-left:3px}
+.bar .track{height:9px;border-radius:9px;background:var(--line);overflow:hidden}
+.bar .fill{height:100%;border-radius:9px;background:var(--blue);transition:width .4s ease}
+.bar .val{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.math{margin-top:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;background:var(--bg);border-radius:10px;padding:9px 10px;color:var(--muted);overflow-x:auto;white-space:nowrap}
+.why{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+.why li{font-size:14px;display:flex;gap:8px;align-items:flex-start}
+.why li i{font-style:normal;font-weight:800;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:13px;flex:0 0 auto;margin-top:1px}
+.why li.plus i{background:var(--green-soft);color:var(--green)}
+.why li.minus i{background:var(--red-soft);color:var(--red)}
+.why-title{margin:14px 0 0;font-size:12px;font-weight:700;letter-spacing:.6px;color:var(--muted);text-transform:uppercase}
+
+/* Inputs */
+.group{padding:12px 0;border-bottom:1px solid var(--line)}
+.group:first-child{padding-top:0}
+.group:last-child{border-bottom:0;padding-bottom:0}
+.group h3{margin:0 0 8px;font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between}
+.group h3 span{color:var(--blue)}
+.tog{display:flex;align-items:center;justify-content:space-between;padding:8px 0;font-size:15px;cursor:pointer}
+.tog input{position:absolute;opacity:0;pointer-events:none}
+.tog i{width:46px;height:28px;border-radius:28px;background:#cfd6e2;position:relative;transition:background .15s;flex:0 0 auto}
+.tog i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .15s}
+.tog input:checked + i{background:var(--blue)}
+.tog input:checked + i::after{transform:translateX(18px)}
+.tog input:focus-visible + i{outline:2px solid var(--blue);outline-offset:2px}
+.sl{display:block;padding:8px 0}
+.slh{display:flex;justify-content:space-between;font-size:15px;margin-bottom:6px}
+.slh b{color:var(--navy);font-variant-numeric:tabular-nums}
+.sl.disabled{opacity:.4}
+input[type=range]{width:100%;accent-color:var(--blue);height:28px}
+.sel{display:flex;justify-content:space-between;align-items:center;padding:8px 0;font-size:15px;gap:10px}
+select{font:inherit;font-size:15px;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;color:var(--ink);max-width:60%}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border-radius:12px;padding:4px;gap:4px}
+.seg button{border:0;background:transparent;border-radius:9px;padding:9px 4px;font-weight:600;font-size:14px;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--blue);box-shadow:var(--shadow)}
+.seghint{font-size:12px;color:var(--muted);margin-top:6px}
+
+/* Host view */
+.host-top{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.btn{border:0;border-radius:12px;padding:12px 16px;font-weight:700;font-size:15px;background:var(--blue);color:#fff;transition:transform .1s,opacity .15s}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.45}
+.btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+.btn.danger{background:var(--red)}
+.btn.warn{background:var(--navy)}
+.counters{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.counter{background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:10px 12px;border-left:5px solid var(--green)}
+.counter b{display:block;font-size:26px;color:var(--navy);line-height:1.1;font-variant-numeric:tabular-nums}
+.counter span{font-size:12px;color:var(--muted);font-weight:600}
+.counter.y{border-left-color:var(--yellow)}
+.counter.r{border-left-color:var(--red)}
+.classroom{min-height:220px}
+.classroom .meta{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:10px;gap:8px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:8px}
+.dot{aspect-ratio:1;border-radius:50%;border:0;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;background:var(--green);animation:pop .3s ease;transition:background .2s,transform .15s;position:relative}
+.dot:active{transform:scale(.92)}
+.dot.wait{background:var(--yellow)}
+.dot.held{background:var(--red)}
+.dot.admitted::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--green)}
+.dot.leaving{animation:leave .45s ease forwards}
+@keyframes pop{from{transform:scale(0)}70%{transform:scale(1.12)}to{transform:scale(1)}}
+@keyframes leave{to{transform:scale(0) rotate(40deg);opacity:0}}
+.empty{color:var(--muted);text-align:center;padding:40px 10px;font-size:15px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:12px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;background:var(--green)}
+.legend .ly::before{background:var(--yellow)}
+.legend .lr::before{background:var(--red)}
+
+/* Sheet + toast */
+.overlay{position:fixed;inset:0;background:rgba(15,31,61,.45);z-index:40;display:none;align-items:flex-end;justify-content:center}
+.overlay.open{display:flex}
+.sheet{background:#fff;width:100%;max-width:440px;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));animation:up .22s ease}
+@media (min-width:820px){.overlay{align-items:center}.sheet{border-radius:20px}}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.sheet-head{display:flex;align-items:center;gap:12px}
+.sheet-score{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:22px;background:var(--green);flex:0 0 auto}
+.sheet-score.wait{background:var(--yellow)}.sheet-score.held{background:var(--red)}
+.sheet h4{margin:0;font-size:18px;color:var(--navy)}
+.sheet .st{font-size:13px;color:var(--muted)}
+.sheet-actions{display:flex;gap:8px;margin-top:16px}
+.sheet-actions .btn{flex:1}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%) translateY(20px);background:var(--navy);color:#fff;padding:12px 16px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:all .25s;z-index:50;max-width:calc(100% - 32px);text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.toast.show{opacity:1;transform:translateX(-50%)}
+@media (min-width:820px){.toast{bottom:30px}}
+
+/* How + plan */
+.cards{display:grid;gap:12px}
+@media (min-width:640px){.cards.two{grid-template-columns:1fr 1fr}.cards.four{grid-template-columns:repeat(2,1fr)}}
+@media (min-width:980px){.cards.four{grid-template-columns:repeat(4,1fr)}}
+.sig{border-top:5px solid var(--blue)}
+.sig .w{font-size:30px;font-weight:800;color:var(--blue);line-height:1}
+.sig h3{margin:6px 0 4px;color:var(--navy);font-size:16px;letter-spacing:.5px}
+.sig p{margin:0;color:var(--muted);font-size:14px}
+.sec{margin:22px 0 10px;font-size:13px;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);font-weight:700}
+.formula{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:15px;color:var(--navy);background:var(--blue-soft);border-radius:12px;padding:14px;overflow-x:auto;white-space:nowrap}
+.steps{display:grid;gap:10px;margin-top:12px}
+.step{display:flex;gap:12px;align-items:flex-start}
+.step .n{width:28px;height:28px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:700;flex:0 0 auto;font-size:14px}
+.step b{display:block;color:var(--navy)}
+.step code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;color:var(--blue)}
+.step span{font-size:14px;color:var(--muted)}
+table.mini{border-collapse:collapse;margin-top:12px;font-size:14px;width:100%}
+table.mini th,table.mini td{border:1px solid var(--line);padding:7px 8px;text-align:center}
+table.mini th{background:var(--bg);color:var(--muted);font-weight:600}
+.doors{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.doorc{border-radius:14px;padding:12px;text-align:center;font-weight:700}
+.doorc b{display:block;font-size:18px;letter-spacing:1px}
+.doorc span{font-size:13px;font-weight:600}
+.doorc small{display:block;font-size:12px;font-weight:500;margin-top:2px;opacity:.85}
+.doorc.g{background:var(--green-soft);color:var(--green)}
+.doorc.y{background:var(--yellow-soft);color:#a87600}
+.doorc.r{background:var(--red-soft);color:var(--red)}
+table.lv{width:100%;border-collapse:collapse;font-size:14px}
+table.lv th,table.lv td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}
+table.lv th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+.rules{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.rules li{display:flex;gap:10px;font-size:15px}
+.rules li::before{content:"✓";color:var(--green);font-weight:800}
+.big{text-align:center}
+.big b{display:block;font-size:30px;color:var(--navy);font-weight:800;line-height:1.1}
+.big span{font-size:13px;color:var(--muted)}
+.timeline{display:grid;gap:10px}
+@media (min-width:640px){.timeline{grid-template-columns:repeat(3,1fr)}}
+.tl{border-left:5px solid var(--blue);background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:12px 14px}
+.tl b{display:block;color:var(--blue);font-size:13px;text-transform:uppercase;letter-spacing:.5px}
+.tl span{font-size:15px;font-weight:600;color:var(--navy)}
+.needs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ask{background:var(--navy);color:#fff;border-radius:var(--r);padding:20px;margin-top:14px}
+.ask small{display:block;letter-spacing:1px;font-weight:700;opacity:.7;font-size:12px;margin-bottom:6px}
+.ask p{margin:0;font-size:19px;font-weight:700;line-height:1.35}
+.cta{display:inline-block;margin-top:14px;background:#fff;color:var(--navy);font-weight:700;padding:10px 14px;border-radius:10px;text-decoration:none;font-size:14px}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand"><div class="logo">TS</div><div>Zoom TrustScore<small>Simulator</small></div></div>
+  <nav class="tabs" aria-label="Sections">
+    <a href="#score" data-tab="score"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-4"/><path d="M12 7v1"/></svg>Score</a>
+    <a href="#host" data-tab="host"><svg viewBox="0 0 24 24"><circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3 19c0-3 2.5-5 5-5s5 2 5 5"/><path d="M13 16c.8-1.3 1.9-2 3-2 2.5 0 5 2 5 5"/></svg>Host view</a>
+    <a href="#how" data-tab="how"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h5M8 17h3"/></svg>How it works</a>
+    <a href="#plan" data-tab="plan"><svg viewBox="0 0 24 24"><path d="M4 19V5"/><path d="M4 15l5-4 4 3 7-7"/><path d="M15 7h5v5"/></svg>The plan</a>
+  </nav>
+</header>
+
+<main>
+
+<!-- TAB 1: SCORE -->
+<section class="view" id="view-score">
+  <h1 class="title">Score a join request</h1>
+  <p class="sub">Pick a person, or change the signals yourself. The score updates live.</p>
+  <div class="presets" id="presets"></div>
+
+  <div class="score-grid">
+    <div class="card result" id="result" data-door="green">
+      <div class="result-head">
+        <div class="dialwrap">
+          <svg class="dial" viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/><circle class="prog" id="dialProg" cx="60" cy="60" r="52"/></svg>
+          <div class="dialnum"><div><span id="scoreNum">0</span><small>of 100</small></div></div>
+        </div>
+        <div>
+          <div class="door" id="doorLabel">GREEN</div>
+          <div class="doordesc" id="doorDesc">walks in</div>
+          <div class="levelnote" id="levelNote"></div>
+        </div>
+      </div>
+      <div class="bars" id="bars"></div>
+      <div class="math" id="math"></div>
+      <p class="why-title">Why</p>
+      <ul class="why" id="why"></ul>
+    </div>
+
+    <div class="card inputs">
+      <div class="group">
+        <h3>Who <span>40%</span></h3>
+        <label class="tog"><span>Email verified</span><input type="checkbox" data-k="email"><i></i></label>
+        <label class="tog"><span>Member of host's organization (AUA)</span><input type="checkbox" data-k="member"><i></i></label>
+        <label class="tog"><span>Phone verified</span><input type="checkbox" data-k="phone"><i></i></label>
+      </div>
+      <div class="group">
+        <h3>Known <span>25%</span></h3>
+        <label class="sl"><div class="slh"><span>Past meetings with this host</span><b id="v-meetings">0</b></div><input type="range" min="0" max="40" step="1" data-k="meetings"></label>
+        <label class="sl" id="daysWrap"><div class="slh"><span>Days since last meeting</span><b id="v-days">0</b></div><input type="range" min="0" max="1000" step="1" data-k="days"></label>
+      </div>
+      <div class="group">
+        <h3>Behavior <span>20%</span></h3>
+        <label class="sl"><div class="slh"><span>Joins in the last 5 minutes</span><b id="v-joins">1</b></div><input type="range" min="1" max="20" step="1" data-k="joins"></label>
+        <label class="sel"><span>Previous reports</span>
+          <select data-k="reports"><option value="0">0</option><option value="1">1</option><option value="2">2+</option></select></label>
+      </div>
+      <div class="group">
+        <h3>Context <span>15%</span></h3>
+        <label class="sel"><span>Location</span>
+          <select data-k="loc">
+            <option value="yerevan">Yerevan</option>
+            <option value="armenia">Other Armenian city</option>
+            <option value="abroadUsual">Abroad, usual place</option>
+            <option value="abroadNew">Abroad, new place</option>
+          </select></label>
+        <label class="tog"><span>VPN or data-center IP</span><input type="checkbox" data-k="vpn"><i></i></label>
+        <label class="tog"><span>Known device</span><input type="checkbox" data-k="device"><i></i></label>
+      </div>
+      <div class="group">
+        <h3>Meeting level</h3>
+        <div class="seg" id="levelSeg">
+          <button type="button" data-level="open">Open</button>
+          <button type="button" data-level="class">Class</button>
+          <button type="button" data-level="strict">Strict</button>
+        </div>
+        <div class="seghint" id="segHint"></div>
+      </div>
+    </div>
+  </div>
+  <footer class="note">Simulation with example data. Not affiliated with Zoom. David Manukyan, BAB 177.</footer>
+</section>
+
+<!-- TAB 2: HOST VIEW -->
+<section class="view" id="view-host">
+  <h1 class="title">The teacher's view</h1>
+  <p class="sub">Start the class and watch every join request get its door. Tap any dot for details.</p>
+  <div class="host-top">
+    <button class="btn" id="startBtn" type="button">Start class</button>
+    <button class="btn warn" id="bombBtn" type="button">Simulate Zoombomb</button>
+    <button class="btn danger" id="removeBtn" type="button">Remove all red</button>
+    <button class="btn ghost" id="resetBtn" type="button">Reset</button>
+  </div>
+  <div class="counters">
+    <div class="counter"><b id="cIn">0</b><span>Walked in</span></div>
+    <div class="counter y"><b id="cWait">0</b><span>Waiting</span></div>
+    <div class="counter r"><b id="cHeld">0</b><span>Held</span></div>
+  </div>
+  <div class="card classroom">
+    <div class="meta"><span>BAB 177 lecture</span><span>Meeting level: Class (green 65+, red under 40)</span></div>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="emptyMsg">Nobody here yet. Tap <b>Start class</b>.</div>
+    <div class="legend"><span>Walked in</span><span class="ly">Host decides</span><span class="lr">Held and flagged</span></div>
+  </div>
+  <footer class="note">Simulation with example data. Not affiliated with Zoom. David Manukyan, BAB 177.</footer>
+</section>
+
+<!-- TAB 3: HOW IT WORKS -->
+<section class="view" id="view-how">
+  <h1 class="title">How it works</h1>
+  <p class="sub">Every join request gets a score from 0 to 100, built from four signals.</p>
+
+  <div class="cards four">
+    <div class="card sig"><div class="w">40%</div><h3>WHO</h3><p>Verified email or phone, and membership in the host's school or company.</p></div>
+    <div class="card sig"><div class="w">25%</div><h3>KNOWN</h3><p>Has joined this host before. Recent meetings count more than old ones.</p></div>
+    <div class="card sig"><div class="w">20%</div><h3>BEHAVIOR</h3><p>Normal joining pattern. Twelve joins in two minutes is not normal.</p></div>
+    <div class="card sig"><div class="w">15%</div><h3>CONTEXT</h3><p>IP, location and device. Small on purpose, so travelers are not punished.</p></div>
+  </div>
+
+  <div class="sec">The formula</div>
+  <div class="formula">S = clamp[0, 100]( 0.40·W + 0.25·K + 0.20·B + 0.15·C − P )</div>
+
+  <div class="sec">How K (Known) works</div>
+  <div class="card">
+    <div class="steps">
+      <div class="step"><div class="n">1</div><div><b>Weight each past join</b><code>w = 2^(−d/90)</code><br><span>d = days ago. Today counts 1, 90 days ago ½, 180 days ago ¼.</span></div></div>
+      <div class="step"><div class="n">2</div><div><b>Add them up</b><code>R = Σ w</code><br><span>Many recent joins give a big R.</span></div></div>
+      <div class="step"><div class="n">3</div><div><b>Squash to 0 to 100</b><code>K = 100 · (1 − e^(−R/10))</code><br><span>Levels off and never goes above 100.</span></div></div>
+    </div>
+    <table class="mini"><tr><th>R</th><td>0</td><td>5</td><td>10</td><td>20</td></tr><tr><th>K</th><td>0</td><td>39</td><td>63</td><td>86</td></tr></table>
+  </div>
+
+  <div class="sec">Three doors</div>
+  <div class="doors">
+    <div class="doorc g"><b>GREEN</b><span>walks in</span></div>
+    <div class="doorc y"><b>YELLOW</b><span>host decides</span></div>
+    <div class="doorc r"><b>RED</b><span>held and flagged</span></div>
+  </div>
+
+  <div class="sec">The host picks a level</div>
+  <div class="card">
+    <table class="lv">
+      <tr><th>Level</th><th>Green</th><th>Red</th><th>For</th></tr>
+      <tr><td><b>Open</b></td><td>40+</td><td>under 20</td><td>Public webinars</td></tr>
+      <tr><td><b>Class</b></td><td>65+</td><td>under 40</td><td>Lectures (default)</td></tr>
+      <tr><td><b>Strict</b></td><td>85+</td><td>under 60</td><td>Confidential meetings</td></tr>
+    </table>
+  </div>
+
+  <div class="sec">Four rules</div>
+  <div class="card">
+    <ul class="rules">
+      <li>Host rules always win. The host can overrule any door.</li>
+      <li>The score never bans anyone alone. Red means held, not blocked.</li>
+      <li>Location can't decide alone. Students travel and use VPNs.</li>
+      <li>Guests can earn trust. Admitted once, their Known score grows.</li>
+    </ul>
+  </div>
+  <footer class="note">Simulation with example data. Not affiliated with Zoom. David Manukyan, BAB 177.</footer>
+</section>
+
+<!-- TAB 4: PLAN -->
+<section class="view" id="view-plan">
+  <h1 class="title">The plan</h1>
+  <p class="sub">In 2020, anyone with the link could walk in.</p>
+
+  <div class="cards two" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+    <div class="card big"><b>10M → 300M</b><span>daily meeting participants, Dec 2019 to Apr 2020</span></div>
+    <div class="card big"><b>1.1M</b><span>NYC students told to stop using Zoom</span></div>
+    <div class="card big"><b>$85M</b><span>Zoom agreed to settle over privacy and Zoombombing</span></div>
+  </div>
+
+  <div class="sec">Timeline</div>
+  <div class="timeline">
+    <div class="tl"><b>Week 1</b><span>Safe defaults on for schools</span></div>
+    <div class="tl"><b>Month 2</b><span>TrustScore v1 live</span></div>
+    <div class="tl"><b>Pilot</b><span>5 universities</span></div>
+  </div>
+
+  <div class="sec">What it needs</div>
+  <div class="needs">
+    <div class="card big"><b>10</b><span>people</span></div>
+    <div class="card big"><b>2</b><span>months</span></div>
+    <div class="card big"><b>~$0.6M</b><span>presenter's estimate</span></div>
+  </div>
+
+  <div class="ask">
+    <small>THE ASK</small>
+    <p>Approve safe defaults today and the 2-month TrustScore build.</p>
+    <a class="cta" href="#score">Try the simulator</a>
+  </div>
+  <footer class="note">Sources: Zoom Q1 2020 results, TechCrunch, CNBC. Simulation with example data. Not affiliated with Zoom. David Manukyan, BAB 177.</footer>
+</section>
+
+</main>
+
+<div class="overlay" id="overlay"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+const $=s=>document.querySelector(s);
+const $$=s=>Array.from(document.querySelectorAll(s));
+
+/* ---------- Scoring logic ---------- */
+const LEVELS={open:{g:40,r:20,label:'Open',hint:'Public webinars. Green 40+, red under 20.'},
+              class:{g:65,r:40,label:'Class',hint:'Lectures (default). Green 65+, red under 40.'},
+              strict:{g:85,r:60,label:'Strict',hint:'Confidential meetings. Green 85+, red under 60.'}};
+const LOC={yerevan:100,armenia:85,abroadUsual:70,abroadNew:30};
+const DOORS={green:{label:'GREEN',desc:'walks in'},yellow:{label:'YELLOW',desc:'host decides'},red:{label:'RED',desc:'held and flagged'}};
+
+function score(p){
+  const W=Math.min(100,(p.email?50:0)+(p.member?30:0)+(p.phone?20:0));
+  const R=p.meetings*Math.pow(2,-p.days/90);
+  const K=100*(1-Math.exp(-R/10));
+  const B=Math.max(0,100-10*Math.max(0,p.joins-2)-30*p.reports);
+  const C=Math.max(0,LOC[p.loc]-(p.vpn?35:0)-(p.device?0:15));
+  const P=p.reports>0?40:0;
+  const raw=0.40*W+0.25*K+0.20*B+0.15*C-P;
+  return {W,K,B,C,P,R,S:Math.round(Math.max(0,Math.min(100,raw)))};
+}
+function door(S,level){const L=LEVELS[level];return S>=L.g?'green':(S<L.r?'red':'yellow');}
+function reasons(p,s){
+  const o=[];
+  if(p.email&&p.member) o.push(['+','Verified AUA account']);
+  else if(p.member) o.push(['+','AUA member, email not verified']);
+  else if(p.email) o.push(['+','Verified email, not from AUA']);
+  else o.push(['-','No verified email']);
+  if(p.phone) o.push(['+','Phone verified']);
+  if(p.meetings===0) o.push(['-','Never joined this host before']);
+  else if(p.days>180) o.push(['-','Last meeting with this host was '+p.days+' days ago']);
+  else o.push(['+','Joined this host '+p.meetings+' time'+(p.meetings>1?'s':'')+(p.days<=30?', recently':'')]);
+  if(p.joins>2) o.push(['-',p.joins+' joins in 5 minutes']);
+  if(p.reports>0) o.push(['-',(p.reports>=2?'2+ previous reports':'1 previous report')+' (penalty 40)']);
+  if(p.loc==='yerevan') o.push(['+','Joining from Yerevan']);
+  else if(p.loc==='armenia') o.push(['+','Joining from another Armenian city']);
+  else if(p.loc==='abroadUsual') o.push(['+','Abroad, but a usual place']);
+  else o.push(['-','New location abroad']);
+  if(p.vpn) o.push(['-','VPN or data-center IP']);
+  o.push(p.device?['+','Known device']:['-','Unknown device']);
+  return o;
+}
+
+/* ---------- Tab 1: Score ---------- */
+const PRESETS=[
+  {id:'anna',name:'Anna (regular student)',p:{email:true,member:true,phone:true,meetings:30,days:3,joins:1,reports:0,loc:'yerevan',vpn:false,device:true}},
+  {id:'tigran',name:'Tigran (first day)',p:{email:true,member:true,phone:true,meetings:0,days:0,joins:1,reports:0,loc:'yerevan',vpn:false,device:false}},
+  {id:'tigranvpn',name:'Tigran on VPN',p:{email:true,member:true,phone:true,meetings:0,days:0,joins:1,reports:0,loc:'yerevan',vpn:true,device:false}},
+  {id:'guest',name:'Guest speaker',p:{email:true,member:false,phone:false,meetings:0,days:0,joins:1,reports:0,loc:'abroadUsual',vpn:false,device:true}},
+  {id:'stranger',name:'Stranger from a posted link',p:{email:false,member:false,phone:false,meetings:0,days:0,joins:12,reports:0,loc:'abroadNew',vpn:true,device:false}}
+];
+const state={level:'class',preset:'anna',p:Object.assign({},PRESETS[0].p)};
+
+const presetsEl=$('#presets');
+PRESETS.forEach(pr=>{
+  const b=document.createElement('button');b.type='button';b.className='preset';b.textContent=pr.name;b.dataset.id=pr.id;
+  b.addEventListener('click',()=>{state.p=Object.assign({},pr.p);state.preset=pr.id;syncInputs();renderScore();});
+  presetsEl.appendChild(b);
+});
+
+function syncInputs(){
+  $$('[data-k]').forEach(el=>{
+    const k=el.dataset.k,v=state.p[k];
+    if(el.type==='checkbox') el.checked=!!v; else el.value=String(v);
+  });
+}
+$$('[data-k]').forEach(el=>{
+  const ev=(el.type==='range')?'input':'change';
+  el.addEventListener(ev,()=>{
+    const k=el.dataset.k;
+    if(el.type==='checkbox') state.p[k]=el.checked;
+    else if(k==='loc') state.p[k]=el.value;
+    else state.p[k]=parseInt(el.value,10);
+    state.preset=null;renderScore();
+  });
+});
+$$('#levelSeg button').forEach(b=>b.addEventListener('click',()=>{state.level=b.dataset.level;renderScore();}));
+
+const CIRC=2*Math.PI*52;
+const prog=$('#dialProg');prog.style.strokeDasharray=CIRC;prog.style.strokeDashoffset=CIRC;
+let shown=0,anim=null;
+function animateNum(to){
+  if(anim) cancelAnimationFrame(anim);
+  const from=shown,t0=performance.now(),dur=380;
+  const step=t=>{const k=Math.min(1,(t-t0)/dur);const e=1-Math.pow(1-k,3);shown=Math.round(from+(to-from)*e);$('#scoreNum').textContent=shown;if(k<1) anim=requestAnimationFrame(step);};
+  anim=requestAnimationFrame(step);
+}
+function fmt(n){return Math.round(n);}
+function renderScore(){
+  const p=state.p,s=score(p),d=door(s.S,state.level);
+  animateNum(s.S);
+  prog.style.strokeDashoffset=CIRC*(1-s.S/100);
+  $('#result').dataset.door=d;
+  $('#doorLabel').textContent=DOORS[d].label;
+  $('#doorDesc').textContent=DOORS[d].desc;
+  $('#levelNote').textContent='Meeting level: '+LEVELS[state.level].label;
+  const rows=[['Who','40%',s.W],['Known','25%',s.K],['Behavior','20%',s.B],['Context','15%',s.C]];
+  $('#bars').innerHTML=rows.map(r=>'<div class="bar"><div><b>'+r[0]+'</b><em>'+r[1]+'</em></div><div class="track"><div class="fill" style="width:'+fmt(r[2])+'%"></div></div><div class="val">'+fmt(r[2])+'</div></div>').join('');
+  $('#math').textContent='0.40×'+fmt(s.W)+' + 0.25×'+fmt(s.K)+' + 0.20×'+fmt(s.B)+' + 0.15×'+fmt(s.C)+' − '+s.P+' = '+s.S;
+  $('#why').innerHTML=reasons(p,s).map(r=>'<li class="'+(r[0]==='+'?'plus':'minus')+'"><i>'+(r[0]==='+'?'+':'−')+'</i><span>'+r[1]+'</span></li>').join('');
+  $('#v-meetings').textContent=p.meetings;$('#v-days').textContent=p.days;$('#v-joins').textContent=p.joins;
+  $('#daysWrap').classList.toggle('disabled',p.meetings===0);
+  $$('.preset').forEach(b=>b.classList.toggle('on',b.dataset.id===state.preset));
+  $$('#levelSeg button').forEach(b=>b.classList.toggle('on',b.dataset.level===state.level));
+  $('#segHint').textContent=LEVELS[state.level].hint;
+}
+
+/* ---------- Tab 2: Host view ---------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const MEMBERS=['Anna M.','Tigran H.','Lilit S.','Aram K.','Mariam G.','Narek A.','Ani P.','Davit V.','Sona T.','Gor B.','Nare K.','Hayk M.','Elen D.','Arsen G.','Mane S.','Levon H.','Tatev A.','Vahe P.','Lusine K.','Karen M.','Meri V.','Erik T.','Ani G.','Samvel R.','Milena O.','Armen Z.','Kristine L.','Hasmik N.'];
+const STRANGERS=['user4821','xX_Raid_Xx','Guest 7731','zoomraider','anon_99','link_hunter','noname_22','bored_404','Guest 1180','r4ndom'];
+let strangerIdx=0;
+function makeMember(name,r){
+  return {name,kind:'member',p:{email:true,member:true,phone:r()<0.8,meetings:8+Math.floor(r()*23),days:1+Math.floor(r()*20),joins:1,reports:0,
+    loc:r()<0.75?'yerevan':(r()<0.8?'armenia':'abroadUsual'),vpn:r()<0.12,device:r()<0.85}};
+}
+function makeGuest(){return {name:'Guest lecturer',kind:'guest',p:{email:true,member:false,phone:false,meetings:0,days:0,joins:1,reports:0,loc:'abroadUsual',vpn:false,device:true}};}
+function makeStranger(r){
+  const name=STRANGERS[strangerIdx++%STRANGERS.length];
+  return {name,kind:'stranger',p:{email:r()<0.4,member:false,phone:false,meetings:0,days:0,joins:8+Math.floor(r()*8),reports:r()<0.3?1:0,loc:'abroadNew',vpn:r()<0.7,device:false}};
+}
+function statusFor(person){const s=score(person.p);person.s=s;const d=door(s.S,'class');return d==='green'?'in':(d==='yellow'?'wait':'held');}
+
+let people=[],uid=0,timer=null,rand=mulberry32(177);
+const grid=$('#grid');
+function initials(person){
+  if(person.kind==='stranger') return '?';
+  if(person.kind==='guest') return 'GL';
+  return person.name.split(' ').map(x=>x[0]).join('').slice(0,2).toUpperCase();
+}
+function addPerson(person){
+  person.id=++uid;person.status=statusFor(person);person.admitted=false;people.push(person);
+  const b=document.createElement('button');b.type='button';b.className='dot';b.dataset.id=person.id;
+  b.setAttribute('aria-label',person.name);b.textContent=initials(person);
+  b.addEventListener('click',()=>openSheet(person.id));
+  person.el=b;paintDot(person);grid.appendChild(b);updateCounters();
+}
+function paintDot(person){
+  const el=person.el;el.classList.remove('wait','held','admitted');
+  if(person.status==='wait') el.classList.add('wait');
+  if(person.status==='held') el.classList.add('held');
+  if(person.admitted) el.classList.add('admitted');
+}
+function removePerson(person){
+  people=people.filter(x=>x!==person);
+  person.el.classList.add('leaving');
+  setTimeout(()=>{person.el.remove();updateCounters();},450);
+  updateCounters();
+}
+function updateCounters(){
+  $('#cIn').textContent=people.filter(x=>x.status==='in').length;
+  $('#cWait').textContent=people.filter(x=>x.status==='wait').length;
+  $('#cHeld').textContent=people.filter(x=>x.status==='held').length;
+  $('#emptyMsg').style.display=(people.length||grid.children.length)?'none':'block';
+}
+function startClass(){
+  if(timer) return;
+  resetClass(true);
+  rand=mulberry32(177);
+  const list=MEMBERS.map(n=>makeMember(n,rand));
+  const strangers=[makeStranger(rand),makeStranger(rand),makeStranger(rand)];
+  // place strangers at spread-out random positions
+  [7,17,26].forEach((pos,i)=>list.splice(pos+i,0,strangers[i]));
+  let i=0;$('#startBtn').disabled=true;
+  timer=setInterval(()=>{
+    if(i>=list.length){clearInterval(timer);timer=null;$('#startBtn').disabled=false;$('#startBtn').textContent='Restart class';
+      const held=people.filter(x=>x.status==='held').length,inn=people.filter(x=>x.status==='in').length;
+      toast(inn+' students walked in. '+held+' strangers held.');return;}
+    addPerson(list[i++]);
+  },190);
+}
+function zoombomb(){
+  const r=mulberry32(Date.now()&0xffff);
+  for(let k=0;k<5;k++) setTimeout(()=>addPerson(makeStranger(r)),k*110);
+  setTimeout(()=>toast('5 join requests in under a second. All held.'),650);
+}
+function removeRed(){
+  const red=people.filter(x=>x.status==='held');
+  if(!red.length){toast('No one is held right now.');return;}
+  red.forEach(removePerson);
+  toast(red.length+' stranger'+(red.length>1?'s':'')+' removed. The class never noticed.');
+}
+function resetClass(silent){
+  if(timer){clearInterval(timer);timer=null;}
+  people=[];grid.innerHTML='';strangerIdx=0;
+  $('#startBtn').disabled=false;$('#startBtn').textContent='Start class';
+  updateCounters();
+  if(!silent) toast('Class reset.');
+}
+$('#startBtn').addEventListener('click',startClass);
+$('#bombBtn').addEventListener('click',zoombomb);
+$('#removeBtn').addEventListener('click',removeRed);
+$('#resetBtn').addEventListener('click',()=>resetClass(false));
+
+/* Sheet */
+const overlay=$('#overlay'),sheet=$('#sheet');
+function openSheet(id){
+  const person=people.find(x=>x.id===id);if(!person) return;
+  const st={in:'Walked in',wait:'Waiting: host decides',held:'Held and flagged'}[person.status];
+  const cls=person.status==='in'?'':person.status;
+  const why=reasons(person.p,person.s).map(r=>'<li class="'+(r[0]==='+'?'plus':'minus')+'"><i>'+(r[0]==='+'?'+':'−')+'</i><span>'+r[1]+'</span></li>').join('');
+  let actions='';
+  if(person.status==='wait') actions='<div class="sheet-actions"><button class="btn" data-act="admit" type="button">Admit</button><button class="btn ghost" data-act="deny" type="button">Deny</button></div>';
+  else if(person.status==='held') actions='<div class="sheet-actions"><button class="btn danger" data-act="deny" type="button">Remove</button><button class="btn ghost" data-act="admit" type="button">Admit anyway</button></div>';
+  else actions='<div class="sheet-actions"><button class="btn ghost" data-act="close" type="button">Close</button></div>';
+  sheet.innerHTML='<div class="sheet-head"><div class="sheet-score '+cls+'">'+person.s.S+'</div><div><h4>'+person.name+(person.admitted?' (admitted by host)':'')+'</h4><div class="st">'+st+'</div></div></div><ul class="why">'+why+'</ul>'+actions;
+  sheet.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',()=>{
+    const a=b.dataset.act;
+    if(a==='admit'){person.status='in';person.admitted=true;paintDot(person);updateCounters();toast(person.name+' admitted. Their Known score will grow.');}
+    if(a==='deny'){removePerson(person);toast(person.name+' removed.');}
+    closeSheet();
+  }));
+  overlay.classList.add('open');
+}
+function closeSheet(){overlay.classList.remove('open');}
+overlay.addEventListener('click',e=>{if(e.target===overlay) closeSheet();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape') closeSheet();});
+
+/* Toast */
+let tt=null;
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2600);}
+
+/* ---------- Tabs ---------- */
+const TABS=['score','host','how','plan'];
+function showTab(){
+  let h=location.hash.replace('#','');if(!TABS.includes(h)) h='score';
+  TABS.forEach(t=>$('#view-'+t).classList.toggle('active',t===h));
+  $$('nav.tabs a').forEach(a=>{if(a.dataset.tab===h) a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+  closeSheet();window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',showTab);
+
+syncInputs();renderScore();showTab();updateCounters();
+})();
+</script>
+</body>
+</html>
